@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Studentpe brand background for launcher icon + splash -->
+    <color name="ic_launcher_background">#6C5BF5</color>
+    <color name="launch_background_color">#F6F5FF</color>
+</resources>

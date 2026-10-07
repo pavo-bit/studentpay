@@ -1,0 +1,39 @@
+-- RLS / integrity verification script (manual, needs two signed-in users).
+-- For each test, sign in as the indicated user and confirm the outcome.
+--
+-- T1: A cannot read B's transactions
+--   As B: insert one transaction row (via create_payment). As A:
+--   select * from transactions;  -- expect 0 rows for B's record.
+--
+-- T2: A cannot update B's goal
+--   As A: update savings_goals set name='hacked' where id = <B-goal>;
+--   -- expect 0 rows affected / RLS denial.
+--
+-- T3: A cannot contribute to B's goal
+--   As A: select add_goal_contribution(<B-goal>, 100, null);
+--   -- expect 42501 Goal not found or access denied.
+--
+-- T4: A cannot touch B's wallet
+--   As A: select * from wallets where user_id <> auth.uid();
+--   -- expect 0 rows. Direct balance update must not affect B's row.
+--
+-- T5: Duplicate payment does not duplicate
+--   As A: select create_payment('Canteen', 50, 'IDEM-1');
+--         select create_payment('Canteen', 50, 'IDEM-1');
+--   -- expect same id both times; count(*) with reference_id='IDEM-1' = 1.
+--
+-- T6: Completed txn immutable
+--   As A: update transactions set amount=1 where status='completed';
+--   -- expect trigger error "Completed transactions are immutable".
+--
+-- T7: Member can read group data; T8: non-member cannot
+--   As member: select * from group_expenses where group_id=<G>; -- rows.
+--   As outsider: same select; -- 0 rows.
+--
+-- T9: settle_debt validates parties
+--   As outsider: select settle_debt(<debt-of-A-B>); -- expect 42501.
+--   As debtor: select settle_debt(<id>); -- returns settlement row.
+--
+-- T10: unauthenticated denied
+--   Sign out, then: select * from transactions; -- 0 rows / RLS denial.
+select 1;
