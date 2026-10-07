@@ -21,6 +21,7 @@ powershell -ExecutionPolicy Bypass -File supabase/tests/local/run_local_validati
 | Git commit | `ef58cb5a6c748d074cfb97e53ea886a6d26a7bdf` (`Studentpe: validated local Supabase state (migrations 001-021)`) |
 | Validated on | PostgreSQL 16.15 (disposable local cluster, `E:\pgdata`, rebuilt from zero) |
 | Validated on (agent-side) | Windows 11, Deno 2.9.7 for the Edge Function, Flutter 3.47.1 / Dart 3.13.1 |
+| Application regression | `flutter analyze` → No issues found; `flutter test` → 406/406 passed (exit 0, 0 failures), re-run after this commit's changes |
 
 Per-file SHA-256 (the value `supabase db push` treats as the applied version):
 
@@ -157,3 +158,96 @@ supabase secrets set PROVIDER_WEBHOOK_SECRET # BLOCKED
 
 Nothing in this repository can substitute for those steps. `supabase db
 reset --linked` must **not** be used against the `student_pay` project.
+
+## Operator runbook for the cloud phase
+
+Read-only commands first, in this order. Stop at the first `STOP` gate.
+
+```bash
+# 0. Prerequisite: free disk space on the volume Docker uses, otherwise
+#    `supabase start`/`--linked` local helpers fail. No remote effect.
+supabase --version                      # expected: 2.120.0
+
+# 1. Authenticate (browser or token). Never commit the token.
+supabase login
+#    or:  setx SUPABASE_ACCESS_TOKEN "sbp_..."
+
+# 2. Confirm identity BEFORE anything else. STOP if the ref is not the
+#    student_pay project.
+supabase projects list
+supabase link --project-ref <PROJECT_REF>   # writes .temp/project-ref only
+
+# 3. Read-only remote inspection (Phase 1 / 2).
+supabase migration list                    # repo 001-021 vs remote history
+supabase db dump --linked --schema public --file E:/dump_schema_only.sql
+supabase functions list
+```
+
+Reconciliation table to fill in (one row per migration; a number present in
+the remote history but absent here is `UNKNOWN` and must be investigated
+before any push):
+
+| Migration | Local | Cloud | Status |
+| --- | --- | --- | --- |
+| 001–017 | ✓ | ? | ? |
+| 018_hardening | ✓ | ? | ? |
+| 019_audit_reconcile | ✓ | ? | ? |
+| 020_provider_webhooks | ✓ | ? | ? |
+| 021_validation_fixes | ✓ | ? | ? |
+
+Decision gates:
+
+* `STOP A` — remote schema diverges from remote migration history.
+* `STOP B` — the dry run contains `DROP`, `DELETE`, `TRUNCATE`, data
+  rewriting, constraint removal or any RLS weakening.
+* `STOP C` — a migration exists remotely that this repository does not know.
+
+```bash
+# 4. Dry run (prints the exact plan; applies nothing).
+supabase db push --dry-run
+
+# 5. Apply ONLY after the gates above pass. Never --include-all.
+supabase db push
+
+# 6. Verify 021 landed and both fixes are live.
+supabase db push --dry-run                 # expect "no pending migrations"
+```
+
+Post-deploy SQL, run in the dashboard SQL editor as `postgres` (never as a
+client role), to prove 021 is present and correct:
+
+```sql
+-- D1: the RPC must carry the bypass flag for its own audited write.
+select pg_get_functiondef('public.mark_request_paid(uuid)'::regprocedure)
+  like '%app.bypass_row_guard%' as d1_fix_present;
+
+-- D2: P2 must no longer reference the non-existent 'provider' enum label.
+select pg_get_functiondef('public.reconcile_provider_ledger(timestamptz)'::regprocedure)
+  not like '%payment_method = ''provider''%' as d2_fix_present;
+
+-- Both must be SECURITY DEFINER / INVOKER as designed.
+select proname, prosecdef
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and proname in ('mark_request_paid','reconcile_provider_ledger');
+```
+
+Then RLS/cross-user and RPC verification with **two dedicated test accounts**
+(`supabase/tests/rls_checks.sql` and the suites under `supabase/tests/local/`
+are the checklists; never use real students' data), and finally:
+
+```bash
+supabase secrets set PROVIDER_WEBHOOK_SECRET=<provider secret>
+supabase functions deploy payments-webhook
+```
+
+`verify_jwt = false` for this function is already declared in
+`supabase/config.toml`; the HMAC check is its only authentication.
+
+Synthetic webhook smoke test (payloads are synthetic, NOT provider-originated):
+
+```powershell
+$env:PROVIDER_WEBHOOK_SECRET = '<same secret as the function>'
+supabase/tests/local/edge/cloud_webhook_smoke.ps1 `
+  -Url https://<ref>.supabase.co/functions/v1/payments-webhook
+```
