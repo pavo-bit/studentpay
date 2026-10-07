@@ -214,7 +214,11 @@ supabase db push --dry-run                 # expect "no pending migrations"
 ```
 
 Post-deploy SQL, run in the dashboard SQL editor as `postgres` (never as a
-client role), to prove 021 is present and correct:
+client role), to prove 021 is present and correct. The same statements are
+kept as `supabase/tests/local/verify_021_applied.sql` and were executed
+against the locally rebuilt database, where they returned
+`d1_fix_present = t`, `d2_fix_present = t`, `mark_request_paid` →
+`SECURITY DEFINER`, `reconcile_provider_ledger` → `SECURITY INVOKER`:
 
 ```sql
 -- D1: the RPC must carry the bypass flag for its own audited write.
