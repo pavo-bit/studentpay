@@ -18,7 +18,7 @@ powershell -ExecutionPolicy Bypass -File supabase/tests/local/run_local_validati
 | Migration chain | `001_extensions.sql` … `021_validation_fixes.sql` (21 files, no gaps) |
 | Latest migration | `021_validation_fixes.sql` |
 | Chain fingerprint (SHA-256 over the `name<TAB>sha256` list) | `70533a427d3ddf76158846bcba532bb837b6cd60f1ca2205f9d1ef8b9d4f3cd9` |
-| Git commit | `COMMIT_PLACEHOLDER` |
+| Git commit | `ef58cb5a6c748d074cfb97e53ea886a6d26a7bdf` (`Studentpe: validated local Supabase state (migrations 001-021)`) |
 | Validated on | PostgreSQL 16.15 (disposable local cluster, `E:\pgdata`, rebuilt from zero) |
 | Validated on (agent-side) | Windows 11, Deno 2.9.7 for the Edge Function, Flutter 3.47.1 / Dart 3.13.1 |
 
@@ -106,10 +106,23 @@ These were **not** proven locally and must not be reported as verified:
    exercised.** JWT issuance, the `Authorization` header path, and the storage
    service that applies the `storage.objects` policies from migration 016 are
    only represented by the shim.
-4. **No cloud project was contacted.** `supabase functions list` fails with
-   `AccessTokenRequiredError`; no `link`, `migration list`, `db push` or
-   `functions deploy` was run. The remote database was neither inspected nor
-   modified.
+4. **No cloud project was contacted.** The CLI cannot authenticate and the
+   project is not linked; each read-only command was attempted and failed:
+
+   | Command (read-only) | Result |
+   | --- | --- |
+   | `supabase --version` | `2.120.0` (works) |
+   | `supabase projects list` | `AccessTokenRequiredError` |
+   | `supabase migration list` | `ProjectRefNotLinkedError` |
+   | `supabase db push --dry-run` | `ProjectRefNotLinkedError` |
+   | `supabase functions list` | `AccessTokenRequiredError` |
+
+   No `SUPABASE_ACCESS_TOKEN`, no `~/.supabase/access-token`, no
+   `.env`/`.env.local` values, and no `*.supabase.co` URL anywhere in the
+   repository: the project ref of `student_pay` is not recorded locally
+   either. `supabase/config.toml` contains only `project_id = "student_pay"`,
+   which is a local label, not proof of the linked cloud project. Nothing in
+   the remote database was inspected, modified, or linked.
 5. **The webhook's provider-facing contract is unproven.** HMAC-SHA256 over
    the raw body with a `x-signature` header was exercised against the
    handler, but agreement with a real provider's signing scheme, its replay
