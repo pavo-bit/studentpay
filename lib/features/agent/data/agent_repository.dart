@@ -106,7 +106,16 @@ abstract final class AgentRouter {
         t.contains('why')) {
       return (intent: AgentIntent.whyRunningOut, args: const {});
     }
-    if (t.contains('goal') || t.contains('phone') || t.contains('saving')) {
+    if (t.contains('goal') ||
+        t.contains('phone') ||
+        t.contains('saving') ||
+        // Cash-buffer question, not an investment product: ScopeGuard
+        // already strips "emergency fund(s)" before its own match, so by
+        // the time routing reaches here an "emergency" mention is safe to
+        // treat as a savings/goal question. Investment phrasing
+        // ("… invest …", "mutual fund", …) never reaches here — it routes
+        // out-of-scope first.
+        t.contains('emergency')) {
       return (intent: AgentIntent.goalStatus, args: const {});
     }
     if (t.contains('owe') ||

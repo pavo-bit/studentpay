@@ -1,6 +1,6 @@
 {
   "imports": {
     "https://deno.land/std@0.224.0/http/server.ts": "./stub_server.ts",
-    "https://esm.sh/@supabase/supabase-js@2": "./stub_supabase.ts"
+    "https://esm.sh/@supabase/supabase-js@2.117.3": "./stub_supabase.ts"
   }
 }

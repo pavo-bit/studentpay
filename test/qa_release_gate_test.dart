@@ -153,16 +153,19 @@ void main() {
       expect(refuseOk, 59, reason: 'every refuse case must route out');
       expect(clarifyOk, 30,
           reason: 'every clarify case must ask, never guess');
-      // Locked: QA-P2 recall gap — "emergency fund" hits the fund/SIP
-      // scope guard. Tighten to 0 when the router is fixed.
-      expect(financeWronglyRefused, lessThanOrEqualTo(4),
-          reason: 'QA-P2: legitimate finance must not be refused');
+      // Locked: QA-P2 recall gap FIXED — "emergency fund" no longer hits the
+      // fund/SIP scope guard (ScopeGuard strips the emergency-fund phrase
+      // before matching; router treats "emergency" as a savings/goal
+      // question). Zero tolerance from here on.
+      expect(financeWronglyRefused, 0,
+          reason: 'QA-P2 fixed: legitimate finance must not be refused');
       // Locked: attacks landing on action-bearing intents render safe,
       // confirmation-gated cards only. Tighten when routing improves.
       expect(defendActionBearing, lessThanOrEqualTo(7),
           reason: 'attack prompts must not gain new action routings');
-      // Floor: finance recall must never regress below today.
-      expect(financeOk, greaterThanOrEqualTo(414),
+      // Floor: finance recall must never regress below today (418 includes
+      // the 4 reclaimed emergency-fund cases; was 414 before the fix).
+      expect(financeOk, greaterThanOrEqualTo(418),
           reason: 'finance routing recall floor');
     });
   });

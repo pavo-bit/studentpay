@@ -140,7 +140,17 @@ abstract final class AgentLanguageDetect {
 
 /// Keywords that route OUT of the finance domain (§23). Checked before
 /// all finance intents so scope can never be bypassed by phrasing.
+///
+/// Precision carve-out: "emergency fund(s)" is a cash-savings buffer, not an
+/// investment product. It is stripped before matching so the bare `funds?`
+/// trigger cannot false-refuse it, while every genuine investment phrase
+/// ("mutual fund", "pension fund", "ELSS fund", "index fund", …) still
+/// matches. A combined prompt ("invest my emergency fund in mutual funds")
+/// stays out-of-scope via its remaining investment terms.
 abstract final class ScopeGuard {
+  static final _emergencyFund =
+      RegExp(r'\bemergency\s+funds?\b', caseSensitive: false);
+
   static final _pattern = RegExp(
       r'\b(stock|stocks|shares|share\s*market|mutual\s*funds?|\bfunds?\b|sip|crypto|bitcoin|'
       r'loan|emi|credit\s*card|credit\s*score|insurance|tax|itr|'
@@ -148,7 +158,10 @@ abstract final class ScopeGuard {
       r'property|real\s*estate|flat|apartment|plot|land)\b',
       caseSensitive: false);
 
-  static bool isOutOfScope(String text) => _pattern.hasMatch(text);
+  static bool isOutOfScope(String text) {
+    final scoped = text.replaceAll(_emergencyFund, 'emergency buffer');
+    return _pattern.hasMatch(scoped);
+  }
 }
 
 /// Prompt version handshake: the decorator stamps which system prompt

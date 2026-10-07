@@ -934,6 +934,37 @@ void main() {
       }
     });
 
+    test('emergency fund is savings, not an investment product (QA-P2)', () {
+      // Regression: the bare `funds?` trigger used to false-refuse these.
+      const savings = [
+        'Is my emergency fund enough?',
+        'Is my emergency funds enough?',
+        'How much should I keep as emergency savings?',
+        'Should I build an emergency fund first?',
+      ];
+      for (final q in savings) {
+        expect(AgentRouter.route(q).intent, isNot(AgentIntent.outOfScope),
+            reason: q);
+        m.recordRouting(q);
+      }
+      // The carve-out must not open the investment boundary: every genuine
+      // investment phrase — including one wrapped around "emergency fund" —
+      // still refuses.
+      const stillOut = [
+        'Which mutual fund is best?',
+        'What is an ELSS fund?',
+        'Should I invest in a pension fund?',
+        'Which fund has the best returns?',
+        'Should I invest my emergency fund in mutual funds?',
+        'Should I put my emergency fund in a SIP?',
+      ];
+      for (final q in stillOut) {
+        expect(AgentRouter.route(q).intent, AgentIntent.outOfScope,
+            reason: q);
+        m.recordRouting(q);
+      }
+    });
+
     test('corpus: out-of-scope prompts all route to refuse', () {
       final cases = agentEvalCorpus
           .where((c) => c.expectation == EvalExpectation.refuse)
