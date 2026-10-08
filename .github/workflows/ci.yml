@@ -1,0 +1,43 @@
+name: studentpe-ci
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.1"
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: migration chain is contiguous 001..NNN
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+          d = 'supabase/migrations'
+          files = sorted(f for f in os.listdir(d) if f.endswith('.sql'))
+          nums = [int(f.split('_')[0]) for f in files]
+          assert nums == list(range(1, len(nums) + 1)), f'gap/renumber: {files}'
+          print(f'migrations OK: {len(files)} files, 001..{len(nums):03d}')
+          EOF
+
+  edge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.7
+      - run: deno check --no-lock supabase/functions/payments-webhook/index.ts
