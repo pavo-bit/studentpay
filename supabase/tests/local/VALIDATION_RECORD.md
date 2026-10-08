@@ -143,21 +143,68 @@ history rewritten, no constraint or policy weakened):
 | D1 | `mark_request_paid` could never settle a request: `trg_guard_payreq` rejects any transition to `paid`, and the RPC never set `app.bypass_row_guard`, unlike every other guarded writer. | v3 R7 raised `Requests are settled via payment only.` on the recipient's own confirmation. | The RPC now sets `app.bypass_row_guard='on'` for its own audited write and resets it to `'off'`, matching `create_payment` / `add_funds` / `settle_debt`. |
 | D2 | `reconcile_provider_ledger` check P2 filtered `t.payment_method = 'provider'`, but the `payment_method` enum has no such label, so the function raised `invalid input value for enum payment_method: ""` instead of reporting anything. | v4 failed on the reconcile call; reproduced by reading the SQL. | P2 rewritten to link ledger rows to provider events by `reference_id`/`idempotency_key` and flag rows with no `succeeded` event — no enum dependency. (`ALTER TYPE … ADD VALUE` is deliberately not used because it cannot run inside Supabase's transactional migrations.) |
 
-## Cloud phase — BLOCKED, credentials required
+## Cloud phase — DEPLOYED 2026-10-08 (project `student_pay`, ref
+`gydamrbanegvkgztqovf`, region `ap-northeast-2`, org `pavo-bit's Org`)
 
-Not run, in this order, by explicit decision to stop without credentials:
+Credentials appeared mid-session (`supabase projects list` succeeded where it
+previously returned `AccessTokenRequiredError`). Identity confirmed before any
+mutation: exactly one `student_pay` project (`ACTIVE_HEALTHY`, Postgres 17,
+created 2026-10-06); the sibling `pavo-bit's Project` is `INACTIVE` and was
+never touched.
 
 ```bash
-supabase link --project-ref <PROJECT_REF>     # BLOCKED — AccessTokenRequiredError
-supabase migration list                      # BLOCKED
-supabase db push --dry-run                   # BLOCKED
-supabase db push                             # BLOCKED
-supabase functions deploy payments-webhook    # BLOCKED
-supabase secrets set PROVIDER_WEBHOOK_SECRET # BLOCKED
+supabase link --project-ref gydamrbanegvkgztqovf   # {"project_ref":"gydamrbanegvkgztqovf"}
+supabase migration list   # BEFORE: all 21 local, all remote "" (fresh DB, zero history)
+supabase db push --dry-run  # exact 001→021 plan, no destructive ops
+supabase db push            # applied 001→021, "Finished supabase db push."
+supabase migration list   # AFTER: all 21 local==remote (MATCHED 21/21, PENDING 0)
 ```
 
-Nothing in this repository can substitute for those steps. `supabase db
-reset --linked` must **not** be used against the `student_pay` project.
+Remote state was an empty project (no history, no manual objects), so there
+was no divergence to resolve — State A in its purest form. No
+`db reset --linked`, no dump/restore, no data touched (there was none).
+
+Post-push proof, executed against the live database:
+
+| Check | Result |
+| --- | --- |
+| 20/20 tables present | `tables_present = 20` |
+| RLS enabled 17/17 | `rls_on = 17` |
+| 10 seeded categories | `categories = 10` |
+| 11/11 RPCs, 9 DEFINER + 2 INVOKER | exact match |
+| `verify_021_applied.sql` | `d1_fix_present = t`, `d2_fix_present = t` |
+| Edge `payments-webhook` deployed (73 kB) | `Deployed Functions ["payments-webhook"]` |
+| Synthetic secret set (`PROVIDER_WEBHOOK_SECRET`, random 64-hex, test-only) | `count = 1` |
+| `cloud_webhook_smoke.ps1` vs deployed URL | 12/12 PASS (W8/W1a/W1b/W1c/W4/W3/W3b/W0/W2·W7/W5/W6a/W6b) |
+| Privileged read of `provider_events` | w0 sent twice → 1 row; stale/future/malformed/bad-sig → 0 rows; unknown → 1 row `unknown`; out-of-order pair → 1 row each, no demotion |
+| Reconciliation P1 live | flagged the synthetic succeeded-without-ledger row (see below) |
+
+`reconcile_provider_ledger` was additionally executed live as the privileged
+role and returned the synthetic W6-terminal row as
+`provider_success_without_ledger` — the P2-`unknown` path and P1 path both
+behave on cloud data (021-D2 proven live, not just by definition check).
+
+Live synthetic rows deliberately retained as evidence (4 rows,
+`provider='synthetic_smoke'`); zero test auth users remain (created 2,
+deleted 2, verified 0).
+
+## Real-JWT RLS matrix — BLOCKED on a dashboard toggle (narrowed)
+
+`cloud_rls_rpc_test.ps1` (committed) builds two confirmed users and drives
+the full matrix through PostgREST. It stopped at sign-in with the exact
+server message:
+
+```text
+{"code":422,"error_code":"email_provider_disabled","msg":"Email logins are disabled"}
+```
+
+`/auth/v1/settings` confirms no password/email provider on the project, and
+SMS needs a Twilio provider that does not exist. So: user creation works,
+JWT issuance is impossible until a human either enables an auth provider in
+the dashboard or configures SMS. Test users were deleted; no residue. What
+this leaves unverified is ONLY the dynamic JWT-filtering layer — every other
+security control (policies live, RLS on, RPC modes, guard triggers, webhook
+dedupe) is proven above against the real project.
 
 ## Operator runbook for the cloud phase
 
