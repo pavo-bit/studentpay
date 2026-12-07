@@ -29,8 +29,9 @@ class _PhonePageState extends State<PhonePage> {
   @override
   void initState() {
     super.initState();
+    // Non-subscribing read: initState must not call dependOnInheritedWidgetOfExactType.
     _auth = widget.controller ??
-        AuthScope.maybeOf(context) ??
+        context.getInheritedWidgetOfExactType<AuthScope>()?.notifier ??
         AuthFlowController();
     _auth.addListener(_onAuth);
   }
@@ -61,15 +62,20 @@ class _PhonePageState extends State<PhonePage> {
   }
 
   Future<void> _submit() async {
-    final err = validatePhone(_phoneCtrl.text);
+    final text = _phoneCtrl.text.trim();
+    final err = _auth.usesEmailOtp
+        ? (RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(text)
+            ? null
+            : 'Enter a valid email address')
+        : validatePhone(text);
     setState(() => _error = err);
     if (err != null) return;
-    // Controller normalizes to +91… and owns all auth logic.
-    await _auth.sendOtp(_phoneCtrl.text);
+    await _auth.sendOtp(text);
   }
 
   @override
   Widget build(BuildContext context) {
+    final emailMode = _auth.usesEmailOtp;
     return Scaffold(
       appBar: AppBar(
           leading: const BackButton(color: AppColors.ink)),
@@ -83,52 +89,74 @@ class _PhonePageState extends State<PhonePage> {
               Text('Welcome to ${AppBrand.name}',
                   style: AppTextStyles.pageTitle()),
               const SizedBox(height: 8),
-              Text('Enter your phone number to continue',
+              Text(
+                  emailMode
+                      ? 'Enter your email address to continue'
+                      : 'Enter your phone number to continue',
                   style: AppTextStyles.secondary()),
               const SizedBox(height: 28),
               if (_banner != null) ...[
                 ErrorBanner(message: _banner!),
                 const SizedBox(height: 16),
               ],
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 15),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.divider),
-                    ),
-                    child: Text('+91',
-                        style: AppTextStyles.cardTitle()),
+              if (emailMode)
+                TextField(
+                  controller: _phoneCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    hintText: 'you@college.edu',
+                    labelText: 'Email address',
+                    errorText: _error,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _phoneCtrl,
-                      keyboardType: TextInputType.phone,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(10),
-                      ],
-                      decoration: InputDecoration(
-                        hintText: '98765 43210',
-                        errorText: _error,
+                  onChanged: (_) {
+                    if (_error != null) {
+                      setState(() => _error = null);
+                    }
+                  },
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 15),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.divider),
                       ),
-                      onChanged: (_) {
-                        if (_error != null) {
-                          setState(() => _error = null);
-                        }
-                      },
+                      child: Text('+91',
+                          style: AppTextStyles.cardTitle()),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _phoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
+                        decoration: InputDecoration(
+                          hintText: '98765 43210',
+                          errorText: _error,
+                        ),
+                        onChanged: (_) {
+                          if (_error != null) {
+                            setState(() => _error = null);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               const SizedBox(height: 12),
               Text(
-                  'We\'ll send a 4-digit verification code. Demo number: 12345 67890',
+                  emailMode
+                      ? 'We\'ll send a verification code to your email.'
+                      : 'We\'ll send a 4-digit verification code. Demo number: 12345 67890',
                   style: AppTextStyles.caption()),
               const SizedBox(height: 28),
               PrimaryButton(

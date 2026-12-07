@@ -33,7 +33,18 @@ class AuthFlowController extends ChangeNotifier {
   bool _busy = false;
   bool _disposed = false;
 
-  String get maskedPhone => AppConstants.maskPhone(fullPhone);
+  bool get usesEmailOtp => repo.usesEmailOtp;
+  int get otpLength => usesEmailOtp ? 6 : AppConstants.otpLength;
+
+  String get maskedPhone {
+    if (fullPhone.contains('@')) {
+      final parts = fullPhone.split('@');
+      final local = parts.first;
+      final prefix = local.isEmpty ? '' : local[0];
+      return '$prefix***@${parts.last}';
+    }
+    return AppConstants.maskPhone(fullPhone);
+  }
 
   /// Seconds remaining before a resend is allowed (0 = allowed now).
   int get resendInSeconds {
@@ -199,19 +210,32 @@ class AuthFlowController extends ChangeNotifier {
 
   // ---------------- OTP ----------------
 
-  /// Normalizes raw 10-digit input to +91… and requests a code.
+  /// Normalizes raw 10-digit input to +91… (or validates email when
+  /// [usesEmailOtp] is enabled) and requests a verification code.
   /// Returns true when the OTP screen should open.
-  Future<bool> sendOtp(String rawPhone) async {
+  Future<bool> sendOtp(String rawInput) async {
     if (_busy) return false;
-    final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
-    if (digits.isEmpty || digits.length != 10) {
-      _set(AuthStatus.error, error: 'Enter a valid 10-digit number.');
-      return false;
+    final trimmed = rawInput.trim();
+    late final String normalized;
+    if (usesEmailOtp || trimmed.contains('@')) {
+      final emailOk = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmed);
+      if (!emailOk) {
+        _set(AuthStatus.error, error: 'Enter a valid email address.');
+        return false;
+      }
+      normalized = trimmed.toLowerCase();
+    } else {
+      final digits = rawInput.replaceAll(RegExp(r'\D'), '');
+      if (digits.isEmpty || digits.length != 10) {
+        _set(AuthStatus.error, error: 'Enter a valid 10-digit number.');
+        return false;
+      }
+      normalized = '+91$digits';
     }
     _busy = true;
     _set(AuthStatus.sendingOtp);
     try {
-      fullPhone = '+91$digits';
+      fullPhone = normalized;
       await repo.sendOtp(fullPhone);
       _lastSendAt = DateTime.now();
       _set(AuthStatus.otpSent);
@@ -259,10 +283,9 @@ class AuthFlowController extends ChangeNotifier {
       _set(AuthStatus.otpSent, error: 'Enter the verification code.');
       return false;
     }
-    if (trimmed.length != AppConstants.otpLength) {
+    if (trimmed.length != otpLength) {
       _set(AuthStatus.otpSent,
-          error:
-              'Enter the ${AppConstants.otpLength}-digit code for $maskedPhone');
+          error: 'Enter the $otpLength-digit code for $maskedPhone');
       return false;
     }
     _busy = true;

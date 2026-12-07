@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../app/auth_scope.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../../../../core/data/repository_provider.dart';
+import '../../../../core/services/supabase_bootstrap.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/buttons.dart';
 import '../../../../core/widgets/sheets.dart';
@@ -103,6 +105,19 @@ class PrivacyPage extends StatelessWidget {
     );
     if (!ok || !context.mounted) return;
     final auth = AuthScope.of(context);
+    if (RepositoryProvider.useSupabase && SupabaseBootstrap.client != null) {
+      try {
+        await SupabaseBootstrap.client!.rpc('delete_my_account');
+      } catch (_) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not erase server account right now. Try again.'),
+          ),
+        );
+        return;
+      }
+    }
     final uid = auth.currentUid;
     if (uid != null) {
       await auth.sessions?.clearProfileData(uid);

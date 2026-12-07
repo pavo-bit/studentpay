@@ -315,11 +315,15 @@ class _AppShellState extends State<AppShell> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _item(0, Icons.home_rounded, 'Home'),
-                    _item(1, Icons.qr_code_scanner_rounded, 'Pay'),
-                    _item(2, Icons.receipt_long_rounded, 'Activity'),
-                    _item(3, Icons.savings_outlined, 'Goals'),
-                    _item(4, Icons.smart_toy_outlined, 'Agent'),
+                    Expanded(child: _item(0, Icons.home_rounded, 'Home')),
+                    Expanded(
+                        child: _item(1, Icons.qr_code_scanner_rounded, 'Pay')),
+                    Expanded(
+                        child: _item(2, Icons.receipt_long_rounded, 'Activity')),
+                    Expanded(
+                        child: _item(3, Icons.savings_outlined, 'Goals')),
+                    Expanded(
+                        child: _item(4, Icons.smart_toy_outlined, 'Agent')),
                   ],
                 ),
               ),

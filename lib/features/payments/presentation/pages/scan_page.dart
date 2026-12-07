@@ -65,8 +65,10 @@ class _ScanPageState extends State<ScanPage> {
                 child: ErrorStateView(
                   message:
                       'Camera permission is needed to scan. You can still pay with a payment ID.',
-                  onRetry: () =>
-                      setState(() => _stage = _ScanStage.loading),
+                  onRetry: () => setState(() {
+                    _error = null;
+                    _stage = _ScanStage.camera;
+                  }),
                 ),
               ),
             _ScanStage.frame => _frame(),
@@ -84,8 +86,10 @@ class _ScanPageState extends State<ScanPage> {
         const SizedBox(height: 12),
         PrimaryButton(
             label: 'Scan with camera',
-            onPressed: () =>
-                setState(() => _stage = _ScanStage.camera)),
+            onPressed: () => setState(() {
+                  _error = null;
+                  _stage = _ScanStage.camera;
+                })),
         TextButton(
           onPressed: _open,
           child: const Text('Use simulated scanner instead',
@@ -129,31 +133,75 @@ class _ScanPageState extends State<ScanPage> {
   /// validity decision (malformed, unsupported, malicious, expired,
   /// unknown recipient) happens in [_resolveAndGo], never in the view.
   Widget _camera() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 12),
-        CameraQrView(
-          onCode: _resolveAndGo,
-          onError: (e) {
-            if (!mounted) return;
-            if (e == QrCaptureError.permissionDenied) {
-              setState(() => _stage = _ScanStage.denied);
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text(
-                      'Camera unavailable — enter a payment ID instead.')));
-              setState(() => _stage = _ScanStage.ready);
-            }
-          },
-        ),
-        const SizedBox(height: 12),
-        SecondaryButton(
-          label: 'Enter manually instead',
-          onPressed: () =>
-              setState(() => _stage = _ScanStage.ready),
-        ),
-      ],
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 12),
+          CameraQrView(
+            onCode: _resolveAndGo,
+            onGalleryMessage: (msg) {
+              if (!mounted) return;
+              setState(() => _error = msg);
+            },
+            onError: (e) {
+              if (!mounted) return;
+              if (e == QrCaptureError.permissionDenied) {
+                setState(() {
+                  _error = null;
+                  _stage = _ScanStage.denied;
+                });
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text(
+                        'Camera unavailable — enter a payment ID instead.')));
+                setState(() => _stage = _ScanStage.ready);
+              }
+            },
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.criticalBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.critical.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    color: AppColors.critical,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _error!,
+                      style: AppTextStyles.secondary().copyWith(
+                        color: AppColors.critical,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          SecondaryButton(
+            label: 'Enter manually instead',
+            onPressed: () => setState(() {
+              _error = null;
+              _stage = _ScanStage.ready;
+            }),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ),
     );
   }
 
@@ -165,54 +213,57 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Widget _frame() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 12),
-        AspectRatio(
-          aspectRatio: 1,
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.scanHeroStart,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Stack(
-              children: [
-                const Center(
-                  child: Icon(Icons.qr_code_2_rounded,
-                      size: 120, color: Colors.white24),
-                ),
-                ...[
-                  Alignment.topLeft,
-                  Alignment.topRight,
-                  Alignment.bottomLeft,
-                  Alignment.bottomRight
-                ].map((a) => Align(
-                      alignment: a,
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        margin: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                              color: Colors.white, width: 4),
-                          borderRadius: BorderRadius.circular(12),
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 12),
+          AspectRatio(
+            aspectRatio: 1,
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.scanHeroStart,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Stack(
+                children: [
+                  const Center(
+                    child: Icon(Icons.qr_code_2_rounded,
+                        size: 120, color: Colors.white24),
+                  ),
+                  ...[
+                    Alignment.topLeft,
+                    Alignment.topRight,
+                    Alignment.bottomLeft,
+                    Alignment.bottomRight
+                  ].map((a) => Align(
+                        alignment: a,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          margin: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                                color: Colors.white, width: 4),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                      ),
-                    )),
-              ],
+                      )),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text('Point at a ${AppBrand.name} QR code',
-            textAlign: TextAlign.center, style: AppTextStyles.secondary()),
-        const SizedBox(height: 12),
-        PrimaryButton(
-          label: 'Simulate successful scan',
-          onPressed: () => _resolveAndGo(_demoQr.encode()),
-        ),
-      ],
+          const SizedBox(height: 12),
+          Text('Point at a ${AppBrand.name} QR code',
+              textAlign: TextAlign.center, style: AppTextStyles.secondary()),
+          const SizedBox(height: 12),
+          PrimaryButton(
+            label: 'Simulate successful scan',
+            onPressed: () => _resolveAndGo(_demoQr.encode()),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ),
     );
   }
 
@@ -222,7 +273,9 @@ class _ScanPageState extends State<ScanPage> {
 
   /// QR is only a recipient-resolution mechanism: decode → validate →
   /// resolve → the common PaymentDetailPage flow (source `qr`).
-  void _resolveAndGo(String raw) {
+  /// Returns `true` when navigation occurred, or `false` on validation/lookup
+  /// failure so live camera scanning can continue.
+  Future<bool> _resolveAndGo(String raw) async {
     final engine = FinanceScope.maybeOf(context);
     final effective = engine ?? FinanceEngine.fromMocks();
     final service = PaymentScope.maybeOf(context) ??
@@ -233,16 +286,20 @@ class _ScanPageState extends State<ScanPage> {
       setState(() => _error = PaymentFailureMapper
           .forCode(PaymentFailureCode.paymentExpired)
           .message);
-      return;
+      return false;
     }
-    final resolved = service.resolveRecipient(raw);
+    final resolved = service.isAuthoritativeBackend
+        ? await service.resolveRecipientAuthoritative(raw)
+        : service.resolveRecipient(raw);
+    if (!mounted) return false;
     if (resolved.recipient == null) {
       setState(() => _error =
           PaymentFailureMapper.forCode(resolved.code!).message);
-      return;
+      return false;
     }
     setState(() => _error = null);
     _goPay(resolved.recipient!, 120);
+    return true;
   }
 
   void _goPay(String merchant, double amount) {

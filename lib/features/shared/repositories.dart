@@ -31,6 +31,7 @@ abstract class AuthRepository {
   Future<void> signOut() async {}
   Stream<bool> authStateChanges() => Stream.value(false);
   bool get isSignedIn => false;
+  bool get usesEmailOtp => false;
   String? get currentUserId => null;
 
   /// Remote onboarding check (Supabase profiles/financial_profiles).
@@ -310,6 +311,24 @@ abstract class PaymentRepository {
           'MOCK-TOPUP-${DateTime.now().millisecondsSinceEpoch}',
       amount: amount,
       status: 'completed',
+    );
+  }
+
+  /// Server-side recipient lookup by user ID (returns display name when
+  /// the recipient exists and has an active wallet, or null).
+  Future<String?> resolveRecipientName(String userId) async => null;
+
+  /// Atomic wallet-to-wallet transfer via `transfer_funds` RPC.
+  Future<PaymentReceipt> transferAuthoritative({
+    required String recipientId,
+    required double amount,
+    required String idempotencyKey,
+    String? note,
+  }) async {
+    return payAuthoritative(
+      amount: amount,
+      merchant: recipientId,
+      idempotencyKey: idempotencyKey,
     );
   }
 }

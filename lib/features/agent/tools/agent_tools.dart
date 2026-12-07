@@ -1,4 +1,5 @@
 import '../../../core/finance/engines.dart';
+import '../../../core/data/repository_provider.dart';
 import '../../../core/finance/finance_engine.dart';
 import '../../payments/domain/payment_agent.dart';
 import '../../payments/domain/payment_failure.dart';
@@ -139,8 +140,29 @@ class AgentTools {
   /// Supabase queries land (P1); all engine-derived numbers are live.
   /// Prefer [fromBackend] once repository data is available — it carries
   /// zero fixture inputs.
-  factory AgentTools.live({required FinanceEngine engine}) =>
-      AgentTools.demo().withEngine(engine);
+  factory AgentTools.live({required FinanceEngine engine}) {
+    if (RepositoryProvider.useSupabase) {
+      return AgentTools.fromBackend(
+        engine: engine,
+        monthly: const MonthlyDrivers(
+          foodDelivery: 0,
+          foodNote: '',
+          smallPurchases: 0,
+          smallNote: '',
+          weekends: 0,
+          weekendNote: '',
+          reducibleWeekly: 0,
+        ),
+        owedToYou: const [],
+        youOwe: const [],
+        goalTarget: 0,
+        goalSaved: 0,
+        goalDate: '',
+        goalPaceNote: '',
+      );
+    }
+    return AgentTools.demo().withEngine(engine);
+  }
 
   /// Backend-backed tools: every input comes from repositories / the
   /// FinanceEngine (which itself is initialized from the financial profile
@@ -465,7 +487,9 @@ Future<AgentResponse> _expenseDraft(
     title: 'Biryani',
     whenLabel: 'Yesterday',
     category: 'Food',
-    participants: const ['You', 'Rahul', 'Amit'],
+    participants: RepositoryProvider.useSupabase
+        ? const ['You']
+        : const ['You', 'Rahul', 'Amit'],
   );
   return AgentResponse(
     type: AgentResponseType.expenseDraft,

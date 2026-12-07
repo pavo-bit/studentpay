@@ -155,11 +155,17 @@ begin
     format('select public.add_goal_contribution(%L, 100, null, null)',
       v_bgoal)::text);
 
-  -- T4b (LIVE, trigger-level): own balance write rejected by guard.
-  insert into public.wallets (user_id, balance)
-  values ('11111111-1111-1111-1111-111111111111', 100);
+  -- T4b (LIVE, C1+trigger): direct wallet INSERT/UPDATE denied; own balance write rejected.
+  perform set_config('app.simulation', 'on', true);
+  perform local_expect_deny('T4a direct wallet insert',
+    'insert into public.wallets (user_id, balance) values (''11111111-1111-1111-1111-111111111111'', 100000)');
+  perform public.add_funds(100, 'SEED-T4B');
   perform local_expect_deny('T4b own balance write',
     'update public.wallets set balance = 999999 where user_id = ''11111111-1111-1111-1111-111111111111''');
+
+  -- C2 (LIVE): overdraft in create_payment is rejected, never clamped to 0.
+  perform local_expect_deny_any('C2 overdraft rejected',
+    'select public.create_payment(''Canteen'', 9999, ''OVERDRAFT-C2'', ''Food'')');
 
   -- T6 (LIVE, trigger-level): completed transactions immutable.
   -- Build one completed row via RPC, then attempt mutation.

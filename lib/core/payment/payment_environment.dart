@@ -27,8 +27,13 @@ enum AppEnvironment {
   }
 
   static bool get isProduction => current == AppEnvironment.production;
+  static bool get isStaging => current == AppEnvironment.staging;
   static bool get isDevelopment =>
       current == AppEnvironment.development || current == AppEnvironment.local;
+
+  /// Production and staging builds must have explicit backend config and
+  /// never silently fall back to demo mode.
+  static bool get requiresBackendConfig => isProduction || isStaging;
 
   /// Simulation is allowed everywhere EXCEPT production.
   static bool get simulationAllowed => !isProduction;

@@ -92,6 +92,42 @@ void main() {
       expect(find.textContaining("couldn't find"), findsOneWidget);
       expect(find.text('Scan & Pay'), findsOneWidget);
     });
+
+    testWidgets(
+        'denied permission retry transitions to camera stage (not stuck loading)',
+        (tester) async {
+      final engine = FinanceEngine.fromMocks();
+      await tester.pumpWidget(scoped(const ScanPage(), engine));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Simulate denied permission'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsOneWidget);
+
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(find.text('Starting camera...'), findsNothing);
+      expect(find.text('Enter manually instead'), findsOneWidget);
+    });
+
+    testWidgets('simulated scanner resolves demo QR to Canteen flow',
+        (tester) async {
+      final engine = FinanceEngine.fromMocks();
+      await tester.pumpWidget(scoped(const ScanPage(), engine));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Use simulated scanner instead'));
+      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.pumpAndSettle();
+
+      final simBtn = find.text('Simulate successful scan');
+      await tester.ensureVisible(simBtn);
+      await tester.tap(simBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Canteen'), findsWidgets);
+      expect(find.text('Continue'), findsOneWidget);
+    });
   });
 
   group('Add money flow', () {

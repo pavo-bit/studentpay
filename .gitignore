@@ -31,7 +31,13 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+/android/build/
+/android/key.properties
+*.jks
+*.keystore
 /coverage/
+denocheck.txt
+denotest.txt
 
 # Symbolication related
 app.*.symbols

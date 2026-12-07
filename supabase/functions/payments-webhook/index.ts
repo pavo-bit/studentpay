@@ -70,6 +70,22 @@ serve(async (req: Request) => {
   }
 
   const resource = body["resource"] as Record<string, unknown> | undefined;
+  const provider = typeof body["provider"] === "string"
+    ? body["provider"].trim()
+    : "";
+  const eventId = typeof body["event_id"] === "string"
+    ? body["event_id"].trim()
+    : "";
+  const eventType = typeof body["type"] === "string"
+    ? body["type"].trim()
+    : "";
+  const reference = typeof resource?.["reference"] === "string"
+    ? resource["reference"].trim()
+    : "";
+  if (!provider || !eventId || !eventType || !reference) {
+    return new Response("missing required event fields", { status: 400 });
+  }
+
   const atRaw = resource?.["at"];
   const atMs = typeof atRaw === "string"
     ? Date.parse(atRaw)
@@ -86,12 +102,10 @@ serve(async (req: Request) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
   );
   const { data, error } = await supabase.rpc("ingest_provider_event", {
-    p_provider: String(body["provider"] ?? "unknown"),
-    p_event_id: String(body["event_id"] ?? ""),
-    p_event_type: String(body["type"] ?? ""),
-    p_reference: String(
-      (resource?.["reference"] as string | undefined) ?? "",
-    ),
+    p_provider: provider,
+    p_event_id: eventId,
+    p_event_type: eventType,
+    p_reference: reference,
     p_status: String(
       (resource?.["status"] as string | undefined) ?? "unknown",
     ),
@@ -107,6 +121,13 @@ serve(async (req: Request) => {
     p_payload: body,
   });
   if (error) {
+    const isBadInput = typeof error.code === "string" &&
+      (error.code.startsWith("22") || error.code.startsWith("23"));
+    if (isBadInput) {
+      return Response.json({ ok: false, error: "invalid payload" }, {
+        status: 400,
+      });
+    }
     // 500 → provider retries; ingest is idempotent so retries are safe.
     return Response.json({ ok: false, error: error.message }, { status: 500 });
   }

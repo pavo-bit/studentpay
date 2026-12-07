@@ -2,9 +2,11 @@
 
 ## Invariants (all VERIFIED locally; cloud re-verification BLOCKED — no access)
 
-1. Financial writes are RPC-only. Ledger tables expose **no** direct
-   INSERT/UPDATE/DELETE RLS policies; `SECURITY DEFINER` RPCs check
-   `auth.uid()` ownership inside one transaction (migrations 015, 018, 021).
+1. Financial writes are RPC-only. Ledger tables (`transactions`, `wallets`,
+   `topup_intents`, etc.) expose **no** direct INSERT/UPDATE/DELETE RLS
+   policies; wallets are provisioned by the `auth.users` trigger and
+   `SECURITY DEFINER` RPCs check `auth.uid()` ownership, limits, and
+   non-negative balance inside one transaction (migrations 015, 018, 021–025).
 2. RLS is enabled on all 20 user tables. Cross-user row filtering is asserted
    **statically** from `pg_policies` locally (harness limit documented in
    `validate_2_security.sql`); dynamic PostgREST+JWT verification is REQUIRED

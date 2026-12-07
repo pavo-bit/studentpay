@@ -2,29 +2,44 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/error/app_exception.dart';
 import '../../features/shared/repositories.dart';
 
-/// Supabase Auth (phone OTP). Keeps the existing AuthRepository contract so
-/// the onboarding UI is untouched.
+/// Supabase Auth (Email OTP by default; also supports phone OTP). Keeps the
+/// existing AuthRepository contract so the onboarding UI stays unified.
 class SupabaseAuthRepository extends AuthRepository {
   final SupabaseClient _client;
   SupabaseAuthRepository(this._client);
 
   @override
-  Future<void> sendOtp(String fullPhone) async {
+  bool get usesEmailOtp => true;
+
+  @override
+  Future<void> sendOtp(String identifier) async {
     try {
-      await _client.auth.signInWithOtp(phone: fullPhone);
+      final trimmed = identifier.trim();
+      if (trimmed.contains('@')) {
+        await _client.auth.signInWithOtp(email: trimmed);
+      } else {
+        await _client.auth.signInWithOtp(phone: trimmed);
+      }
     } catch (e) {
       throw AppException.fromSupabase(e);
     }
   }
 
   @override
-  Future<bool> verifyOtp(String fullPhone, String code) async {
+  Future<bool> verifyOtp(String identifier, String code) async {
     try {
-      final res = await _client.auth.verifyOTP(
-        type: OtpType.sms,
-        phone: fullPhone,
-        token: code,
-      );
+      final trimmed = identifier.trim();
+      final res = trimmed.contains('@')
+          ? await _client.auth.verifyOTP(
+              type: OtpType.email,
+              email: trimmed,
+              token: code,
+            )
+          : await _client.auth.verifyOTP(
+              type: OtpType.sms,
+              phone: trimmed,
+              token: code,
+            );
       return res.session != null;
     } catch (e) {
       throw AppException.fromSupabase(e);
@@ -101,9 +116,6 @@ class SupabaseAuthRepository extends AuthRepository {
       }
       await _client.from('financial_profiles').upsert(
           {'user_id': user.id},
-          onConflict: 'user_id');
-      await _client.from('wallets').upsert(
-          {'user_id': user.id, 'currency': 'INR', 'status': 'active'},
           onConflict: 'user_id');
     } catch (e) {
       throw AppException.fromSupabase(e);

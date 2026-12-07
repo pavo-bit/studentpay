@@ -3,16 +3,18 @@ import 'package:flutter/services.dart';
 import '../../core/constants/app_constants.dart';
 
 /// OTP input with auto-advance, backspace handling and paste support.
-/// Box count follows [AppConstants.otpLength] (4 in demo mode).
+/// Box count defaults to [AppConstants.otpLength] (4 in demo, 6 for email OTP).
 class OtpInput extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final ValueChanged<String>? onCompleted;
   final bool hasError;
+  final int length;
   const OtpInput({
     super.key,
     required this.onChanged,
     this.onCompleted,
     this.hasError = false,
+    this.length = AppConstants.otpLength,
   });
 
   @override
@@ -26,9 +28,8 @@ class OtpInputState extends State<OtpInput> {
   @override
   void initState() {
     super.initState();
-    _controllers =
-        List.generate(AppConstants.otpLength, (_) => TextEditingController());
-    _nodes = List.generate(AppConstants.otpLength, (_) => FocusNode());
+    _controllers = List.generate(widget.length, (_) => TextEditingController());
+    _nodes = List.generate(widget.length, (_) => FocusNode());
   }
 
   @override
@@ -54,7 +55,7 @@ class OtpInputState extends State<OtpInput> {
 
   void _emit() {
     widget.onChanged(code);
-    if (code.length == AppConstants.otpLength &&
+    if (code.length == widget.length &&
         RegExp(r'^\d+$').hasMatch(code)) {
       widget.onCompleted?.call(code);
     }
@@ -62,14 +63,14 @@ class OtpInputState extends State<OtpInput> {
 
   void _onPaste(String pasted) {
     final digits = pasted.replaceAll(RegExp(r'\D'), '');
-    for (var i = 0; i < AppConstants.otpLength; i++) {
+    for (var i = 0; i < widget.length; i++) {
       _controllers[i].text =
           i < digits.length ? digits[i] : '';
     }
-    if (digits.length >= AppConstants.otpLength) {
+    if (digits.length >= widget.length) {
       _nodes.last.requestFocus();
     } else if (digits.isNotEmpty) {
-      _nodes[digits.length.clamp(0, AppConstants.otpLength - 1)]
+      _nodes[digits.length.clamp(0, widget.length - 1)]
           .requestFocus();
     }
     _emit();
@@ -77,11 +78,12 @@ class OtpInputState extends State<OtpInput> {
 
   @override
   Widget build(BuildContext context) {
+    final boxWidth = widget.length > 4 ? 42.0 : 48.0;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(AppConstants.otpLength, (i) {
+      children: List.generate(widget.length, (i) {
         return SizedBox(
-          width: 48,
+          width: boxWidth,
           height: 56,
           child: KeyboardListener(
             focusNode: FocusNode(),
@@ -141,7 +143,7 @@ class OtpInputState extends State<OtpInput> {
                   _onPaste(v);
                   return;
                 }
-                if (v.isNotEmpty && i < AppConstants.otpLength - 1) {
+                if (v.isNotEmpty && i < widget.length - 1) {
                   _nodes[i + 1].requestFocus();
                 }
                 if (v.isEmpty && i > 0) {

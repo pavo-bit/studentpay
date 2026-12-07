@@ -314,8 +314,15 @@ class WellnessCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Financial Wellness',
-                  style: AppTextStyles.cardTitle()),
+              Expanded(
+                child: Text(
+                  'Financial Wellness',
+                  style: AppTextStyles.cardTitle(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
               Text('${snap.wellnessScore} / 100',
                   style: const TextStyle(
                       color: AppColors.primary,

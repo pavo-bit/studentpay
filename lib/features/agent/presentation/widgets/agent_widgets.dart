@@ -311,7 +311,7 @@ class AgentQuickActionGrid extends StatelessWidget {
             crossAxisCount: 2,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 1.6,
+            childAspectRatio: 1.35,
           ),
           itemCount: rest.length,
           itemBuilder: (_, i) {
@@ -326,11 +326,17 @@ class AgentQuickActionGrid extends StatelessWidget {
                   Icon(a.icon,
                       color: AppColors.primary, size: 24),
                   const SizedBox(height: 8),
-                  Text(a.title,
+                  Flexible(
+                    child: Text(
+                      a.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
-                          height: 1.3)),
+                          height: 1.3),
+                    ),
+                  ),
                 ],
               ),
             );

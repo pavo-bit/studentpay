@@ -134,11 +134,18 @@ class _FinancialSetupPageState extends State<FinancialSetupPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Flexible money',
+                        const Expanded(
+                          child: Text(
+                            'Flexible money',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
-                                fontSize: 15)),
+                                fontSize: 15),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         AnimatedSwitcher(
                           duration: const Duration(milliseconds: 300),
                           child: Text(
@@ -178,7 +185,15 @@ class _FinancialSetupPageState extends State<FinancialSetupPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(l, style: TextStyle(color: c, fontSize: 13)),
+          Expanded(
+            child: Text(
+              l,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: c, fontSize: 13),
+            ),
+          ),
+          const SizedBox(width: 8),
           Text(v,
               style: TextStyle(
                   color: c, fontWeight: FontWeight.w700, fontSize: 13)),

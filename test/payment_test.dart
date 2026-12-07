@@ -411,6 +411,11 @@ void main() {
           QrPayload.tryParse(
               'studentpay://pay?v=1&uid=a&name=b&otp=123'),
           isNull);
+      // Allowlist rejects unknown parameters too (C3).
+      expect(
+          QrPayload.tryParse(
+              'studentpay://pay?v=1&uid=a&name=b&redirect=https://evil.test'),
+          isNull);
     });
 
     test('resolver maps payloads, handles and names; rejects self/unknown',

@@ -205,4 +205,72 @@ class SupabasePaymentRepository implements PaymentRepository {
       throw mapped;
     }
   }
+
+  @override
+  Future<String?> resolveRecipientName(String userId) async {
+    final trimmed = userId.trim();
+    if (trimmed.isEmpty) return null;
+    try {
+      final res = await _client.rpc('resolve_recipient', params: {
+        'p_user_id': trimmed,
+      });
+      if (res is List && res.isNotEmpty) {
+        final row = Map<String, dynamic>.from(res.first as Map);
+        final name = (row['display_name'] as String?)?.trim();
+        return (name != null && name.isNotEmpty) ? name : null;
+      }
+      if (res is Map && res.isNotEmpty) {
+        final name = (res['display_name'] as String?)?.trim();
+        return (name != null && name.isNotEmpty) ? name : null;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<PaymentReceipt> transferAuthoritative({
+    required String recipientId,
+    required double amount,
+    required String idempotencyKey,
+    String? note,
+  }) async {
+    if (amount <= 0) {
+      throw const AppException(AppErrorKind.validation,
+          'Enter a valid amount to send.');
+    }
+    if (recipientId.trim().isEmpty) {
+      throw const AppException(AppErrorKind.validation,
+          'Recipient is required.');
+    }
+    try {
+      final res = await _client.rpc('transfer_funds', params: {
+        'p_recipient_id': recipientId.trim(),
+        'p_amount': amount,
+        'p_reference': idempotencyKey,
+        if (note != null && note.trim().isNotEmpty) 'p_note': note.trim(),
+      });
+      final row = res is List && res.isNotEmpty
+          ? Map<String, dynamic>.from(res.first as Map)
+          : Map<String, dynamic>.from(res as Map);
+      return PaymentReceipt(
+        transactionId: (row['id'] as String?) ?? '',
+        reference: (row['reference_id'] as String?) ?? idempotencyKey,
+        amount: ((row['amount'] as num?) ?? amount).toDouble(),
+        balanceAfter: (row['balance_after'] as num?)?.toDouble(),
+        status: (row['status'] as String?) ?? 'completed',
+        createdAt: DateTime.tryParse(row['created_at'] as String? ?? ''),
+      );
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      final mapped = AppException.fromSupabase(e);
+      if (mapped.kind == AppErrorKind.network ||
+          mapped.kind == AppErrorKind.server) {
+        throw AppException.unconfirmedPayment;
+      }
+      throw mapped;
+    }
+  }
 }

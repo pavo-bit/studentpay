@@ -848,6 +848,10 @@ class PaymentService {
         attempts.record(PaymentAttempt.fromResult(ambiguous));
         return ambiguous;
       }
+      if (e is AppException && e.kind == AppErrorKind.insufficientFunds) {
+        _states[intent.id] = PaymentLifecycle.failed;
+        return _fail(intent, PaymentFailureCode.insufficientBalance, source);
+      }
       _states[intent.id] = PaymentLifecycle.failed;
       return _fail(intent, PaymentFailureCode.unknown, source);
     }
@@ -1236,5 +1240,28 @@ class PaymentService {
       return (recipient: null, code: PaymentFailureCode.selfPayment);
     }
     return (recipient: hit, code: null);
+  }
+
+  /// Resolves a QR payload or identifier authoritatively when a backend is
+  /// bound (never trusting the display name inside an untrusted QR), falling
+  /// back to [resolveRecipient] in local/demo mode.
+  Future<({String? recipient, PaymentFailureCode? code})>
+      resolveRecipientAuthoritative(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) {
+      return (recipient: null, code: PaymentFailureCode.recipientNotFound);
+    }
+    final asQr = QrPayload.tryParse(q);
+    if (asQr != null && isAuthoritativeBackend) {
+      final serverName = await backend!.resolveRecipientName(asQr.userId);
+      if (serverName == null || serverName.trim().isEmpty) {
+        return (recipient: null, code: PaymentFailureCode.recipientNotFound);
+      }
+      if (_isSelf(serverName)) {
+        return (recipient: null, code: PaymentFailureCode.selfPayment);
+      }
+      return (recipient: serverName, code: null);
+    }
+    return resolveRecipient(q);
   }
 }

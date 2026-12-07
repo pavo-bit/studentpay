@@ -74,6 +74,7 @@ class QrPayload {
 
   static const scheme = 'studentpay';
   static const currentVersion = 1;
+  static const allowedKeys = {'v', 'uid', 'name', 'handle', 'exp', 'sig'};
 
   String encode() => Uri(
         scheme: scheme,
@@ -88,7 +89,7 @@ class QrPayload {
       ).toString();
 
   /// Null when the payload is not a valid Studentpe recipient code —
-  /// including payloads that smuggle financial fields, and expired codes.
+  /// including payloads with unknown/smuggled parameters, and expired codes.
   static QrPayload? tryParse(String raw, {DateTime? now}) {
     final uri = Uri.tryParse(raw.trim());
     if (uri == null || uri.scheme != scheme || uri.host != 'pay') {
@@ -96,14 +97,14 @@ class QrPayload {
     }
     final q = uri.queryParameters;
     if (q['v'] != '$currentVersion') return null;
+    // Allowlist: reject any unknown or smuggled query parameter.
+    for (final key in q.keys) {
+      if (!allowedKeys.contains(key)) return null;
+    }
     final uid = (q['uid'] ?? '').trim();
     final name = (q['name'] ?? '').trim();
     final handle = (q['handle'] ?? '').trim();
     if (uid.isEmpty || name.isEmpty) return null;
-    // Reject financial smuggling: recipient codes carry no money fields.
-    for (final banned in ['amount', 'balance', 'pin', 'otp', 'secret']) {
-      if (q.containsKey(banned)) return null;
-    }
     int? exp;
     if (q.containsKey('exp')) {
       exp = int.tryParse(q['exp']!);
@@ -125,6 +126,9 @@ class QrPayload {
     }
     final q = uri.queryParameters;
     if (q['v'] != '$currentVersion') return false;
+    for (final key in q.keys) {
+      if (!allowedKeys.contains(key)) return false;
+    }
     if ((q['uid'] ?? '').trim().isEmpty ||
         (q['name'] ?? '').trim().isEmpty) {
       return false;

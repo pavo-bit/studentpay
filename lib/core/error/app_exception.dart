@@ -7,6 +7,7 @@ enum AppErrorKind {
   unauthorized,
   forbidden,
   validation,
+  insufficientFunds,
   duplicate,
   notFound,
   transactionFailed,
@@ -39,6 +40,30 @@ class AppException implements Exception {
       if (e.code == 'PGRST116' || e.code == 'P0002') {
         return const AppException(
             AppErrorKind.notFound, 'Record not found.');
+      }
+      if (e.hint == 'INSUFFICIENT_FUNDS' ||
+          msg.contains('INSUFFICIENT_FUNDS') ||
+          msg.contains('Insufficient balance')) {
+        return const AppException(
+          AppErrorKind.insufficientFunds,
+          "Your available balance isn't enough for this payment.",
+        );
+      }
+      if (e.hint == 'DAILY_LIMIT_EXCEEDED' ||
+          msg.contains('DAILY_LIMIT_EXCEEDED') ||
+          msg.contains('Daily spending limit exceeded')) {
+        return const AppException(
+          AppErrorKind.validation,
+          'You have reached your daily spending limit.',
+        );
+      }
+      if (e.hint == 'LIMIT_EXCEEDED' ||
+          msg.contains('LIMIT_EXCEEDED') ||
+          msg.contains('per-payment limit')) {
+        return const AppException(
+          AppErrorKind.validation,
+          'This amount exceeds the per-payment limit.',
+        );
       }
       // Financial validation errors raised by RPCs (amount/reference/state).
       if (e.code == '22003' ||

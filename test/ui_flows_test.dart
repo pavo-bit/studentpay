@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:student_pay/core/finance/finance_engine.dart';
+import 'package:student_pay/features/activity/presentation/pages/activity_page.dart';
 import 'package:student_pay/features/activity/presentation/pages/debt_detail_page.dart';
 import 'package:student_pay/features/activity/presentation/pages/monthly_summary_page.dart';
 import 'package:student_pay/features/activity/presentation/pages/split_detail_page.dart';
 import 'package:student_pay/features/activity/presentation/pages/transaction_detail_page.dart';
+import 'package:student_pay/features/agent/presentation/pages/agent_page.dart';
 import 'package:student_pay/features/goals/presentation/goals_controller.dart';
 import 'package:student_pay/features/goals/presentation/pages/create_goal_page.dart';
 import 'package:student_pay/features/goals/presentation/pages/goal_detail_page.dart';
+import 'package:student_pay/features/goals/presentation/pages/goals_page.dart';
+import 'package:student_pay/features/home/presentation/pages/home_page.dart';
 import 'package:student_pay/features/home/presentation/pages/runway_page.dart';
 import 'package:student_pay/features/home/presentation/pages/safe_spend_page.dart';
 import 'package:student_pay/features/home/presentation/pages/wellness_page.dart';
+import 'package:student_pay/features/payments/presentation/pages/pay_page.dart';
 import 'package:student_pay/features/payments/presentation/pages/request_money_page.dart';
 import 'package:student_pay/features/payments/presentation/pages/send_money_page.dart';
 import 'package:student_pay/features/shared/models.dart';
@@ -126,6 +131,49 @@ void main() {
       expect(find.text('Add money'), findsOneWidget);
       expect(find.text('Simulate'), findsOneWidget);
       expect(find.text('Edit goal'), findsOneWidget);
+    });
+  });
+
+  group('Dashboard tabs layout on 360x780', () {
+    testWidgets('HomePage, PayPage, and AgentPage lay out without errors',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(scoped(const Scaffold(body: HomePage())));
+      await tester.pumpAndSettle();
+      expect(find.text('Available Balance'), findsOneWidget);
+
+      await tester.pumpWidget(scoped(const Scaffold(body: PayPage())));
+      await tester.pumpAndSettle();
+      expect(find.text('Scan & Pay'), findsOneWidget);
+
+      await tester.pumpWidget(scoped(const Scaffold(body: AgentPage())));
+      await tester.pumpAndSettle();
+      expect(find.byType(AgentPage), findsOneWidget);
+
+      await tester.pumpWidget(
+        scoped(
+          Scaffold(
+            body: IndexedStack(
+              index: 0,
+              children: const [
+                HomePage(),
+                PayPage(),
+                ActivityPage(),
+                GoalsPage(),
+                AgentPage(),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add Money'));
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm'), findsOneWidget);
     });
   });
 }

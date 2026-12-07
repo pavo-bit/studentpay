@@ -86,12 +86,13 @@ class _OtpPageState extends State<OtpPage> {
   String get _mmss =>
       '00:${_secondsLeft.toString().padLeft(2, '0')}';
 
+  int get _otpLen => widget.controller.otpLength;
+
   Future<void> _verify() async {
-    if (_code.length != AppConstants.otpLength) {
+    if (_code.length != _otpLen) {
       setState(() {
         _hasError = true;
-        _banner =
-            'Enter the ${AppConstants.otpLength}-digit code';
+        _banner = 'Enter the $_otpLen-digit code';
       });
       return;
     }
@@ -105,7 +106,10 @@ class _OtpPageState extends State<OtpPage> {
   @override
   Widget build(BuildContext context) {
     final canResend = _secondsLeft == 0;
-    final masked = AppConstants.maskPhone(widget.phone);
+    final emailMode = widget.controller.usesEmailOtp;
+    final masked = widget.controller.maskedPhone.isNotEmpty
+        ? widget.controller.maskedPhone
+        : AppConstants.maskPhone(widget.phone);
     return Scaffold(
       appBar: AppBar(leading: const BackButton(color: AppColors.ink)),
       body: SafeArea(
@@ -114,11 +118,14 @@ class _OtpPageState extends State<OtpPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Verify your number',
+              Text(
+                  emailMode ? 'Verify your email' : 'Verify your number',
                   style: AppTextStyles.pageTitle()),
               const SizedBox(height: 8),
               Text(
-                  'Enter the verification code sent to your phone.',
+                  emailMode
+                      ? 'Enter the verification code sent to your email.'
+                      : 'Enter the verification code sent to your phone.',
                   style: AppTextStyles.secondary()),
               const SizedBox(height: 4),
               Text(masked,
@@ -130,11 +137,12 @@ class _OtpPageState extends State<OtpPage> {
                 const SizedBox(height: 16),
               ],
               OtpInput(
+                length: _otpLen,
                 hasError: _hasError,
                 onChanged: (v) {
                   setState(() {
                     _code = v;
-                    if (v.length == AppConstants.otpLength) {
+                    if (v.length == _otpLen) {
                       _hasError = false;
                     }
                   });
@@ -180,8 +188,7 @@ class _OtpPageState extends State<OtpPage> {
                 label: 'Verify',
                 loading: _verifying,
                 loadingLabel: 'Verifying...',
-                onPressed:
-                    _code.length == AppConstants.otpLength ? _verify : null,
+                onPressed: _code.length == _otpLen ? _verify : null,
               ),
             ],
           ),

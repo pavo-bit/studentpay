@@ -46,8 +46,9 @@ class FinanceEngine extends ChangeNotifier {
     this.savingsScore = 71,
     this.stabilityScore = 73,
     this.bufferScore = 76,
-  })  : runway = runway ?? DateTime(2026, 10, 19),
-        nextAllowance = nextAllowance ?? DateTime(2026, 11, 1);
+  })  : runway = runway ?? DateTime.now().add(const Duration(days: 12)),
+        nextAllowance =
+            nextAllowance ?? DateTime.now().add(const Duration(days: 25));
 
   factory FinanceEngine.fromMocks() {
     const fin = MockFinancialRepository();
